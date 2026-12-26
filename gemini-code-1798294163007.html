@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AvtoHaus — Журнал СТО</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --bg-sec: var(--tg-theme-secondary-bg-color, #f3f4f6);
+      --text: var(--tg-theme-text-color, #111827);
+      --hint: var(--tg-theme-hint-color, #6b7280);
+      --accent: var(--tg-theme-button-color, #2563eb);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --border: rgba(107, 114, 128, 0.22);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-sec);
+      color: var(--text);
+      padding: 12px 12px 44px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .topbar h1 {
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .topbar small {
+      color: var(--hint);
+      font-size: 12px;
+    }
+
+    /* Превью итогов дня и месяца */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--hint);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--hint);
+    }
+
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card h2 {
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    .field {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-sec);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .btn-primary {
+      margin-top: 8px;
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 11px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .visit {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+
+    .visit-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .car {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: none;
+    }
+
+    .badge.work {
+      background: rgba(217, 119, 6, 0.15);
+      color: var(--warn);
+    }
+
+    .badge.done {
+      background: rgba(22, 163, 74, 0.15);
+      color: var(--ok);
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--hint);
+      margin-bottom: 4px;
+    }
+
+    .work-desc {
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .visit-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .price {
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .del {
+      background: transparent;
+      border: none;
+      color: var(--hint);
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>AvtoHaus СТО</h1>
+    <small id="today-label"></small>
+  </div>
+
+  <!-- Превью итогов -->
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="stat-label">Итоги дня</div>
+      <div class="stat-value" id="day-sum">0 ₸</div>
+      <div class="stat-sub" id="day-count">0 авто · 0 готово</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Итоги месяца</div>
+      <div class="stat-value" id="month-sum">0 ₸</div>
+      <div class="stat-sub" id="month-count">0 авто · ср. 0 ₸</div>
+    </div>
+  </div>
+
+  <!-- Добавление авто -->
+  <form class="card" id="visit-form">
+    <h2>Новый заезд на ремонт</h2>
+    <div class="form-grid">
+      <input id="car" class="field" type="text" placeholder="Авто (напр. Camry 70)" required />
+      <input id="plate" class="field" type="text" placeholder="Госномер / VIN" />
+      <input id="works" class="field full" type="text" placeholder="Работы (напр. Замена трубки охлаждения)" required />
+      <input id="price" class="field" type="number" min="0" step="100" placeholder="Сумма, ₸" required />
+      <select id="status" class="field">
+        <option value="work">В работе</option>
+        <option value="done">Готово</option>
+      </select>
+    </div>
+    <button class="btn-primary" type="submit">Добавить в журнал</button>
+  </form>
+
+  <div class="filters">
+    <button class="chip active" data-filter="all" type="button">Все</button>
+    <button class="chip" data-filter="day" type="button">Сегодня</button>
+    <button class="chip" data-filter="work" type="button">В работе</button>
+  </div>
+
+  <div id="visits"></div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const STORAGE_KEY = "autohaus_sto_visits_v1";
+    const fmt = (n) => Number(n || 0).toLocaleString("ru-RU") + " ₸";
+
+    const toDateKey = (d = new Date()) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+
+    const todayKey = toDateKey();
+    const monthKey = todayKey.slice(0, 7);
+    document.getElementById("today-label").textContent = todayKey;
+
+    let filter = "all";
+    let visits = [];
+
+    try {
+      visits = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    } catch (_) {
+      visits = [];
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(visits));
+    }
+
+    function renderStats() {
+      const dayVisits = visits.filter((v) => v.date === todayKey);
+      const monthVisits = visits.filter((v) => v.date.startsWith(monthKey));
+
+      const daySum = dayVisits.reduce((acc, v) => acc + v.price, 0);
+      const dayDone = dayVisits.filter((v) => v.status === "done").length;
+
+      const monthSum = monthVisits.reduce((acc, v) => acc + v.price, 0);
+      const monthAvg = monthVisits.length ? Math.round(monthSum / monthVisits.length) : 0;
+
+      document.getElementById("day-sum").textContent = fmt(daySum);
+      document.getElementById("day-count").textContent = `${dayVisits.length} авто · ${dayDone} готово`;
+
+      document.getElementById("month-sum").textContent = fmt(monthSum);
+      document.getElementById("month-count").textContent = `${monthVisits.length} авто · ср. ${fmt(monthAvg)}`;
+
+      if (visits.length) {
+        tg.MainButton.setText(`Отчёт в бот • День ${fmt(daySum)}`);
+        tg.MainButton.show();
+      } else {
+        tg.MainButton.hide();
+      }
+    }
+
+    function renderVisits() {
+      const wrap = document.getElementById("visits");
+      const list = visits.filter((v) => {
+        if (filter === "day") return v.date === todayKey;
+        if (filter === "work") return v.status === "work";
+        return true;
+      });
+
+      if (!list.length) {
+        wrap.innerHTML = `<div class="card" style="color:var(--hint);font-size:13px;">Записей пока нет</div>`;
+        return;
+      }
+
+      wrap.innerHTML = list
+        .map(
+          (v) => `
+          <div class="visit">
+            <div class="visit-top">
+              <div class="car">${v.car} ${v.plate ? `· ${v.plate}` : ""}</div>
+              <button class="badge ${v.status}" type="button" onclick="toggleStatus('${v.id}')">
+                ${v.status === "done" ? "Готово" : "В работе"}
+              </button>
+            </div>
+            <div class="meta">${v.date}</div>
+            <div class="work-desc">${v.works}</div>
+            <div class="visit-bottom">
+              <span class="price">${fmt(v.price)}</span>
+              <button class="del" type="button" onclick="removeVisit('${v.id}')">Удалить</button>
+            </div>
+          </div>`
+        )
+        .join("");
+    }
+
+    function toggleStatus(id) {
+      const item = visits.find((v) => v.id === id);
+      if (!item) return;
+      item.status = item.status === "done" ? "work" : "done";
+      save();
+      renderStats();
+      renderVisits();
+    }
+
+    function removeVisit(id) {
+      visits = visits.filter((v) => v.id !== id);
+      save();
+      renderStats();
+      renderVisits();
+    }
+
+    document.getElementById("visit-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const car = document.getElementById("car").value.trim();
+      const plate = document.getElementById("plate").value.trim().toUpperCase();
+      const works = document.getElementById("works").value.trim();
+      const price = Number(document.getElementById("price").value || 0);
+      const status = document.getElementById("status").value;
+
+      if (!car || !works) return;
+
+      visits.unshift({
+        id: String(Date.now()),
+        date: todayKey,
+        car,
+        plate,
+        works,
+        price,
+        status
+      });
+
+      save();
+      e.target.reset();
+      tg.HapticFeedback?.notificationOccurred("success");
+      renderStats();
+      renderVisits();
+    });
+
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        filter = btn.dataset.filter;
+        renderVisits();
+      });
+    });
+
+    tg.MainButton.onClick(() => {
+      const dayVisits = visits.filter((v) => v.date === todayKey);
+      const monthVisits = visits.filter((v) => v.date.startsWith(monthKey));
+      const payload = {
+        type: "sto_report",
+        date: todayKey,
+        month: monthKey,
+        dayTotal: dayVisits.reduce((s, v) => s + v.price, 0),
+        dayCount: dayVisits.length,
+        monthTotal: monthVisits.reduce((s, v) => s + v.price, 0),
+        monthCount: monthVisits.length,
+        visits: dayVisits
+      };
+      tg.sendData(JSON.stringify(payload));
+    });
+
+    renderStats();
+    renderVisits();
+  </script>
+</body>
+</html>
