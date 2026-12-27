@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autohaus СТО — Пиксель-арт симуляция</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #07090f;
+      --bg-frame: #111726;
+      --bg-panel: #151e30;
+      --border-px: #384663;
+      --accent-cyan: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-violet: #a78bfa;
+      --accent-emerald: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-void);
+      color: #e2e8f0;
+      font-family: 'VT323', monospace;
+      font-size: 19px;
+      overflow-x: hidden;
+      image-rendering: pixelated;
+    }
+    .font-px {
+      font-family: 'Press Start 2P', monospace;
+    }
+    .font-vt {
+      font-family: 'VT323', monospace;
+    }
+    .px-panel {
+      background: var(--bg-panel);
+      border: 3px solid #05070c;
+      box-shadow:
+        inset 0 0 0 2px var(--border-px),
+        0 4px 0 #05070c;
+      border-radius: 0;
+    }
+    .px-btn {
+      background: #1b273d;
+      border: 3px solid #05070c;
+      box-shadow:
+        inset 0 0 0 2px #475569,
+        0 3px 0 #05070c;
+      border-radius: 0;
+      transition: transform 60ms steps(2);
+      cursor: pointer;
+    }
+    .px-btn:hover {
+      background: #243452;
+      box-shadow:
+        inset 0 0 0 2px #7dd3fc,
+        0 3px 0 #05070c;
+    }
+    .px-btn:active {
+      transform: translateY(2px);
+      box-shadow: inset 0 0 0 2px #7dd3fc;
+    }
+    .px-btn-active {
+      background: #0f364d;
+      color: #7dd3fc;
+      box-shadow:
+        inset 0 0 0 2px #38bdf8,
+        0 3px 0 #05070c;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0a0e17; }
+    ::-webkit-scrollbar-thumb { background: #384663; border: 2px solid #0a0e17; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#07090f] text-slate-100">
+  <!-- Top 16-bit HUD -->
+  <header class="sticky top-0 z-30 bg-[#0b101b]/95 border-b-4 border-[#05070c]">
+    <div class="max-w-[1480px] mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 px-panel flex items-center justify-center font-px text-[10px] text-cyan-300">
+          16B
+        </div>
+        <div>
+          <h1 class="font-px text-[11px] sm:text-xs text-slate-100 tracking-wide">
+            AUTOHAUS СТО · PIXEL ECOSYSTEM
+          </h1>
+          <p class="font-vt text-base sm:text-lg text-slate-300 leading-none mt-1">
+            <span class="text-cyan-300">autohaus</span> приёмка ·
+            <span class="text-amber-300">autohaus_parts</span> склад ·
+            <span class="text-violet-300">autohaus_acts</span> акты A4 CSV + архив 7д
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnPlay" class="px-btn px-3 py-1.5 font-px text-[10px] text-cyan-200">
+          ❚❚ ПАУЗА
+        </button>
+        <button id="btnSpeed" class="px-btn px-3 py-1.5 font-px text-[10px] text-amber-200">
+          1X
+        </button>
+        <button id="btnSound" class="px-btn px-3 py-1.5 font-px text-[10px] text-emerald-200">
+          ♪ ЗВУК: ВКЛ
+        </button>
+        <button id="btnRestart" class="px-btn px-3 py-1.5 font-px text-[10px] text-slate-200">
+          ↺ СБРОС
+        </button>
+      </div>
+    </div>
+
+    <!-- Scenarios A / B / C / D -->
+    <div class="max-w-[1480px] mx-auto px-3 pb-2.5 flex flex-wrap items-center gap-1.5" id="scenarioBar">
+      <button data-sc="A" class="sc-btn px-btn px-3 py-1.5 font-px text-[9px]">
+        A. ПРИЁМ + СПИСАНИЕ
+      </button>
+      <button data-sc="B" class="sc-btn px-btn px-3 py-1.5 font-px text-[9px]">
+        B. ТОП ДЕТАЛЕЙ + АЛЕРТ
+      </button>
+      <button data-sc="C" class="sc-btn px-btn px-3 py-1.5 font-px text-[9px]">
+        C. АКТ CSV A4 + 7Д
+      </button>
+      <button data-sc="D" class="sc-btn px-btn px-3 py-1.5 font-px text-[9px]">
+        D. ТАКСОПАРК 30Д
+      </button>
+      <button data-sc="E" class="sc-btn px-btn px-3 py-1.5 font-px text-[9px]">
+        E. ДИСПЕТЧЕР 30Д
+      </button>
+      <div class="ml-auto hidden lg:flex items-center gap-3 font-px text-[9px] text-slate-300">
+        <span id="hudScenario" class="text-cyan-300">СЦЕНАРИЙ A</span>
+        <span id="hudStep" class="text-amber-300">ШАГ 1/4</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Viewport -->
+  <main class="flex-1 max-w-[1480px] w-full mx-auto px-3 py-3 grid grid-cols-1 xl:grid-cols-12 gap-3">
+    <!-- Pixel Canvas Stage -->
+    <section class="xl:col-span-9 px-panel overflow-hidden relative flex flex-col min-h-[540px] sm:min-h-[630px]">
+      <div class="absolute top-2.5 left-2.5 z-20 flex flex-wrap gap-1.5 pointer-events-none font-px text-[8px]">
+        <span class="px-2 py-1 bg-[#07090f]/90 border-2 border-cyan-400 text-cyan-300">autohaus</span>
+        <span class="px-2 py-1 bg-[#07090f]/90 border-2 border-amber-400 text-amber-300">autohaus_parts</span>
+        <span class="px-2 py-1 bg-[#07090f]/90 border-2 border-violet-400 text-violet-300">autohaus_acts</span>
+      </div>
+      <div class="absolute top-2.5 right-2.5 z-20 px-2 py-1 bg-[#07090f]/90 border-2 border-slate-500 font-vt text-base text-slate-200 pointer-events-none">
+        Кликни по агенту или зоне СТО
+      </div>
+      <div class="relative w-full flex-1">
+        <canvas id="pxCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Inspector Drawer -->
+    <aside class="xl:col-span-3 flex flex-col gap-3">
+      <div class="px-panel p-4 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-px text-[8px] text-cyan-300" id="inspKind">АГЕНТ</span>
+          <span class="font-px text-[8px] px-2 py-1 bg-[#0b101b] border-2 border-emerald-400 text-emerald-300" id="inspBadge">ONLINE</span>
+        </div>
+        <h2 class="font-px text-xs text-slate-100 leading-relaxed" id="inspTitle">autohaus</h2>
+        <p class="font-vt text-lg text-slate-300 leading-snug mt-2" id="inspDesc">
+          Приёмщик в голубой кепке: оформляет заказы и сверяет VIN.
+        </p>
+
+        <div class="mt-3 p-2.5 bg-[#090d16] border-2 border-slate-600">
+          <div class="font-px text-[8px] text-amber-300 mb-1">ТЕКУЩЕЕ ДЕЙСТВИЕ</div>
+          <div class="font-vt text-lg text-cyan-200 leading-tight" id="inspAction">Встречает Qin PULS EV у ворот</div>
+        </div>
+
+        <div class="mt-3 space-y-1.5 font-vt text-lg" id="inspMeta"></div>
+
+        <div class="mt-auto pt-4 grid grid-cols-3 gap-2 text-center">
+          <div class="p-2 bg-[#090d16] border-2 border-cyan-500/70">
+            <div class="font-px text-[7px] text-cyan-300">ЗАКАЗЫ</div>
+            <div class="font-px text-xs text-white mt-1" id="stOrders">1</div>
+          </div>
+          <div class="p-2 bg-[#090d16] border-2 border-amber-500/70">
+            <div class="font-px text-[7px] text-amber-300">СКЛАД</div>
+            <div class="font-px text-xs text-white mt-1" id="stParts">12</div>
+          </div>
+          <div class="p-2 bg-[#090d16] border-2 border-violet-500/70">
+            <div class="font-px text-[7px] text-violet-300">АРХИВ 7Д</div>
+            <div class="font-px text-xs text-white mt-1" id="stArchive">3</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Compact Retro Event Log -->
+  <footer class="max-w-[1480px] w-full mx-auto px-3 pb-3">
+    <div class="px-panel overflow-hidden">
+      <div class="px-3 py-1.5 border-b-2 border-[#384663] flex items-center justify-between bg-[#0c121e]">
+        <span class="font-px text-[9px] text-emerald-300">LOG // ЖУРНАЛ ЦЕХА</span>
+        <button id="btnClearLog" class="font-px text-[8px] text-slate-300 hover:text-white cursor-pointer">ОЧИСТИТЬ</button>
+      </div>
+      <div id="eventLog" class="max-h-28 overflow-y-auto divide-y divide-slate-800 font-vt text-lg"></div>
+    </div>
+  </footer>
+
+  <script>
+    // Logical 16-bit SNES/GBA resolution (integer snapped)
+    const VW = 560;
+    const VH = 330;
+
+    // WebAudio retro synth (safe, no external assets)
+    const SFX = (() => {
+      let ctx = null;
+      let enabled = true;
+      function ensure() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function beep(freq = 520, dur = 0.06, type = 'square', vol = 0.04) {
+        const c = ensure();
+        if (!c) return;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, c.currentTime);
+        gain.gain.setValueAtTime(vol, c.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start();
+        osc.stop(c.currentTime + dur);
+      }
+      return {
+        toggle() { enabled = !enabled; return enabled; },
+        isEnabled() { return enabled; },
+        step() { beep(660, 0.045, 'square', 0.03); },
+        alert() { beep(240, 0.14, 'sawtooth', 0.045); },
+        print() { beep(880, 0.08, 'triangle', 0.045); }
+      };
+    })();
+
+    // Zones in logical pixel space
+    const ZONES = {
+      gate:       { id: 'gate',       x: 16,  y: 24,  w: 116, h: 86,  color: '#38bdf8', title: 'ВОРОТА ПРИЁМКИ', sub: 'Qin PULS EV / Хан EV', desc: 'Зона въезда клиентов и таксопарков.' },
+      crmDesk:    { id: 'crmDesk',    x: 148, y: 24,  w: 124, h: 58,  color: '#22d3ee', title: 'CRM ТЕРМИНАЛ',   sub: 'Autohaus_CRM_Заказы', desc: 'Таблица заказов, VIN, владельцы и 30д отчёт.' },
+      actsDesk:   { id: 'actsDesk',   x: 288, y: 24,  w: 124, h: 58,  color: '#a78bfa', title: 'ПРИНТЕР АКТОВ',  sub: 'DefectAct_*.csv A4',  desc: 'Генерация табличного акта CSV (;), UTF-8 BOM.' },
+      archive:    { id: 'archive',    x: 428, y: 24,  w: 116, h: 82,  color: '#34d399', title: 'АРХИВ 7 ДНЕЙ',   sub: 'Autohaus_Акты_Врем.', desc: 'Временная папка Google Drive с TTL 7 дней.' },
+      trash:      { id: 'trash',      x: 428, y: 120, w: 116, h: 56,  color: '#f87171', title: 'КОРЗИНА ОЧИСТКИ', sub: 'cleanupExpiredActs',  desc: 'Ежедневный триггер удаляет просроченные CSV.' },
+      racks:      { id: 'racks',      x: 16,  y: 224, w: 184, h: 92,  color: '#fbbf24', title: 'СТЕЛЛАЖИ СКЛАДА', sub: 'Autohaus_Склад 5к',  desc: '№, Артикул, Наименование, Кол-во, Цена.' },
+      bay1:       { id: 'bay1',       x: 214, y: 126, w: 100, h: 84,  color: '#38bdf8', title: 'ПОСТ №1',         sub: 'P815902 · Фара',    desc: 'Замена правой передней фары (64 000 ₸).' },
+      bay2:       { id: 'bay2',       x: 322, y: 126, w: 100, h: 84,  color: '#fbbf24', title: 'ПОСТ №2',         sub: '222ZZ20 · Хан EV',  desc: 'Диагностика и ремонт по заказу №3.' },
+      fleetBay:   { id: 'fleetBay',   x: 214, y: 224, w: 330, h: 92,  color: '#a78bfa', title: 'ЗОНА ТАКСОПАРКОВ', sub: 'Сверка 30 дней',    desc: 'Учёт машин таксопарков за последний месяц.' },
+      ownerDesk:  { id: 'ownerDesk',  x: 16,  y: 126, w: 184, h: 84,  color: '#34d399', title: 'ТАКСОПАРК 30Д',   sub: 'Поиск по владельцу', desc: 'Будка диспетчера, боковой карман авто и отчёт за 30 дней.' }
+    };
+
+    const RACK_SLOTS = [
+      { sku: 'HA2HE-4121020-D1', qty: 4, max: 6, low: false },
+      { sku: 'HC-6105100F',      qty: 2, max: 6, low: true },
+      { sku: 'SA3HE-3797600A',   qty: 5, max: 6, low: false },
+      { sku: 'FIL-AIR-09',       qty: 1, max: 6, low: true }
+    ];
+
+    let ARCHIVE_ITEMS = [
+      { name: 'ACT_12', age: 8.2, expired: true },
+      { name: 'ACT_15', age: 7.4, expired: true },
+      { name: 'ACT_21', age: 2.0, expired: false }
+    ];
+
+    // Three distinct 16-bit workers
+    const AGENTS = {
+      autohaus: {
+        id: 'autohaus',
+        name: 'autohaus',
+        role: 'Приёмщик (голубая кепка)',
+        cap: '#38bdf8',
+        vest: '#0284c7',
+        trim: '#7dd3fc',
+        prop: 'clipboard',
+        x: 120, y: 94, tx: 120, ty: 94,
+        speed: 95, dir: 1, frame: 0,
+        bubble: 'ПРИЁМ №1',
+        action: 'Оформляет заказ у ворот',
+        desc: 'Встречает авто, пишет в Autohaus_CRM_Заказы и ведёт отчёт по таксопаркам.'
+      },
+      autohaus_parts: {
+        id: 'autohaus_parts',
+        name: 'autohaus_parts',
+        role: 'Кладовщик (янтарный жилет)',
+        cap: '#d97706',
+        vest: '#f59e0b',
+        trim: '#fde68a',
+        prop: 'box',
+        x: 145, y: 214, tx: 145, ty: 214,
+        speed: 90, dir: 1, frame: 1,
+        bubble: 'СКЛАД OK',
+        action: 'Проверяет остатки и дубли',
+        desc: 'Несёт коробки со стеллажей, защищает от дублей в кеше и сигналит о пороге.'
+      },
+      autohaus_acts: {
+        id: 'autohaus_acts',
+        name: 'autohaus_acts',
+        role: 'Архивариус (фиолет. визор)',
+        cap: '#7c3aed',
+        vest: '#8b5cf6',
+        trim: '#ddd6fe',
+        prop: 'sheet',
+        x: 350, y: 94, tx: 350, ty: 94,
+        speed: 92, dir: -1, frame: 2,
+        bubble: 'A4 CSV',
+        action: 'Печатает акты и чистит архив',
+        desc: 'Собирает CSV-акт формата A4, кладёт в архив 7д и удаляет просроченное.'
+      }
+    };
+
+    const SCENARIOS = {
+      A: {
+        name: 'СЦЕНАРИЙ A',
+        steps: [
+          { agent: 'autohaus', move: { x: 112, y: 92, prop: 'clipboard', bubble: 'P815902', action: 'Приём №1: Qin PULS EV' }, popup: 'VIN OK', color: '#38bdf8', sfx: 'step', log: '[A] Приём №1 (P815902) принят у ворот' },
+          { agent: 'autohaus', move: { x: 210, y: 92, prop: 'clipboard', bubble: '+CRM', action: 'Запись в Autohaus_CRM_Заказы' }, popup: '64 000 ₸', color: '#22d3ee', d: { orders: 1 }, sfx: 'step', log: '[A] Строки заказа сохранены в CRM' },
+          { agent: 'autohaus_parts', move: { x: 264, y: 214, prop: 'box', bubble: '-1 ФАРА', action: 'Списание HA2HE-4121020-D1' }, deduct: 'HA2HE-4121020-D1', flash: 'bay1', popup: 'CACHE OK', color: '#fbbf24', d: { parts: -1 }, sfx: 'step', log: '[A] Списана 1 фара (защита от дублей)' },
+          { agent: 'autohaus_acts', move: { x: 350, y: 92, prop: 'sheet', bubble: 'АКТ A4', action: 'Готовит CSV для печати' }, popup: 'CSV READY', color: '#a78bfa', sfx: 'print', log: '[A] Акт готов к выгрузке' }
+        ]
+      },
+      B: {
+        name: 'СЦЕНАРИЙ B',
+        steps: [
+          { agent: 'autohaus_parts', move: { x: 110, y: 214, prop: 'clipboard', bubble: 'TOP SKU', action: 'Анализ топ-деталей склада' }, rackAlert: true, popup: 'TOP #1', color: '#fbbf24', sfx: 'step', log: '[B] Топ запчасть: HA2HE-4121020-D1' },
+          { agent: 'autohaus_parts', move: { x: 165, y: 214, prop: 'box', bubble: 'LOW: 1!', action: 'Порог остатков FIL-AIR-09' }, rackAlert: true, popup: 'LOW STOCK!', color: '#f87171', sfx: 'alert', log: '[B] АЛЕРТ: низкий остаток FIL-AIR-09' },
+          { agent: 'autohaus_parts', move: { x: 372, y: 214, prop: 'box', bubble: 'ПОСТ №2', action: 'Доставка на Пост №2' }, flash: 'bay2', popup: '222ZZ20', color: '#fbbf24', sfx: 'step', log: '[B] Запчасти поданы на Пост №2' }
+        ]
+      },
+      C: {
+        name: 'СЦЕНАРИЙ C',
+        steps: [
+          { agent: 'autohaus_acts', move: { x: 215, y: 92, prop: 'clipboard', bubble: 'ЧТЕНИЕ', action: 'Берёт строки заказа №1' }, popup: 'CRM -> CSV', color: '#a78bfa', sfx: 'step', log: '[C] Загружены работы и запчасти №1' },
+          { agent: 'autohaus_acts', move: { x: 350, y: 92, prop: 'sheet', bubble: 'CSV (;)', action: 'Печатает бланк A4 UTF-8 BOM' }, popup: 'A4 PRINT', color: '#34d399', sfx: 'print', log: '[C] Сформирован DefectAct_1_P815902.csv' },
+          { agent: 'autohaus_acts', move: { x: 478, y: 112, prop: 'sheet', bubble: '7Д АРХИВ', action: 'Сохраняет в папку на Drive' }, addArch: 'ACT_25', popup: '+7D TTL', color: '#34d399', d: { archive: 1 }, sfx: 'step', log: '[C] Копия сохранена в архиве на 7 дней' },
+          { agent: 'autohaus_acts', move: { x: 478, y: 184, prop: 'broom', bubble: 'ОЧИСТКА', action: 'Удаляет файлы старше 7 дней' }, sweep: true, popup: 'TRASH -2', color: '#f87171', d: { archive: -2 }, sfx: 'alert', log: '[C] Автоочистка удалила просроченные акты' }
+        ]
+      },
+      D: {
+        name: 'СЦЕНАРИЙ D',
+        steps: [
+          { agent: 'autohaus', move: { x: 112, y: 92, prop: 'clipboard', bubble: 'ПАРК 30Д', action: 'Поиск по владельцу/таксопарку' }, popup: 'OWNER Q', color: '#38bdf8', sfx: 'step', log: '[D] Запрошен отчёт по таксопарку за 30д' },
+          { agent: 'autohaus', move: { x: 340, y: 214, prop: 'clipboard', bubble: '14 АВТО', action: 'Сверка госномеров за месяц' }, flash: 'fleetBay', popup: '23 ЗАЕЗДА', color: '#a78bfa', sfx: 'print', log: '[D] Найдено 14 уникальных авто за 30 дней' },
+          { agent: 'autohaus_acts', move: { x: 350, y: 92, prop: 'sheet', bubble: 'СВОДКА', action: 'Готовит таблицу парка' }, popup: 'READY', color: '#34d399', sfx: 'step', log: '[D] Сводка таксопарка отправлена' }
+        ]
+      },
+      E: {
+        name: 'СЦЕНАРИЙ E',
+        steps: [
+          { agent: 'autohaus', move: { x: 96, y: 186, prop: 'clipboard', bubble: 'БУДКА 30Д', action: 'Открывает пульт владельца' }, flash: 'ownerDesk', courier: { fromX: 96, fromY: 170, toX: 280, toY: 256, color: '#34d399' }, popup: 'OWNER 30D', color: '#34d399', sfx: 'step', log: '[E] Диспетчер запросил парк за 30 дней' },
+          { agent: 'autohaus_parts', move: { x: 160, y: 186, prop: 'box', bubble: 'СВЕРКА', action: 'Проверяет ТО машин парка' }, flash: 'ownerDesk', courier: { fromX: 280, fromY: 256, toX: 350, toY: 92, color: '#fbbf24' }, popup: '14 АВТО', color: '#fbbf24', sfx: 'step', log: '[E] Сверены боковые авто таксопарка' },
+          { agent: 'autohaus_acts', move: { x: 350, y: 92, prop: 'sheet', bubble: 'ОТЧЁТ 30Д', action: 'Формирует CSV сводку парка' }, flash: 'fleetBay', popup: 'CSV 30D', color: '#a78bfa', sfx: 'print', log: '[E] Курьер доставил отчёт по владельцу за 30д' }
+        ]
+      }
+    };
+
+    const state = {
+      sc: 'A',
+      stepIdx: 0,
+      elapsed: 0,
+      stepDur: 2.9,
+      playing: true,
+      speed: 1,
+      selectedType: 'agent',
+      selectedId: 'autohaus',
+      stats: { orders: 1, parts: 12, archive: 3 },
+      flash: { bay1: 0, bay2: 0, fleetBay: 0, ownerDesk: 0 },
+      rackAlert: 0,
+      popups: [],
+      couriers: []
+    };
+
+    const canvas = document.getElementById('pxCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function px(v) { return Math.round(v); }
+
+    function resize() {
+      const parent = canvas.parentElement;
+      const rect = parent.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(280, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(220, Math.floor(rect.height * dpr));
+      ctx.imageSmoothingEnabled = false;
+    }
+
+    function getTransform() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = canvas.width / dpr;
+      const ch = canvas.height / dpr;
+      const scale = Math.max(0.5, Math.min(cw / VW, ch / VH));
+      const ox = px((cw - VW * scale) / 2);
+      const oy = px((ch - VH * scale) / 2);
+      return { cw, ch, scale, ox, oy, dpr };
+    }
+
+    function addLog(msg) {
+      const box = document.getElementById('eventLog');
+      const row = document.createElement('div');
+      const t = new Date().toTimeString().slice(0, 8);
+      row.className = 'px-3 py-1 flex gap-2 text-slate-200';
+      row.innerHTML = `<span class="text-slate-500">[${t}]</span><span>${msg}</span>`;
+      box.prepend(row);
+      while (box.children.length > 30) box.removeChild(box.lastChild);
+    }
+
+    function updateInspector() {
+      const kind = document.getElementById('inspKind');
+      const badge = document.getElementById('inspBadge');
+      const title = document.getElementById('inspTitle');
+      const desc = document.getElementById('inspDesc');
+      const action = document.getElementById('inspAction');
+      const meta = document.getElementById('inspMeta');
+
+      if (state.selectedType === 'agent') {
+        const a = AGENTS[state.selectedId];
+        kind.textContent = 'АГЕНТ // 16-BIT';
+        badge.textContent = a.bubble;
+        title.textContent = a.name;
+        desc.textContent = a.desc;
+        action.textContent = a.action;
+        meta.innerHTML = `
+          <div class="flex justify-between px-2 py-1 bg-[#090d16] border border-slate-700"><span class="text-slate-400">Роль</span><span>${a.role}</span></div>
+          <div class="flex justify-between px-2 py-1 bg-[#090d16] border border-slate-700"><span class="text-slate-400">Предмет</span><span>${a.prop}</span></div>
+        `;
+      } else {
+        const z = ZONES[state.selectedId];
+        kind.textContent = 'ЗОНА СТО';
+        badge.textContent = 'ACTIVE';
+        title.textContent = z.title;
+        desc.textContent = z.desc;
+        action.textContent = z.sub;
+        meta.innerHTML = `<div class="flex justify-between px-2 py-1 bg-[#090d16] border border-slate-700"><span class="text-slate-400">Сектор</span><span>${z.x},${z.y}</span></div>`;
+      }
+
+      document.getElementById('stOrders').textContent = state.stats.orders;
+      document.getElementById('stParts').textContent = state.stats.parts;
+      document.getElementById('stArchive').textContent = state.stats.archive;
+    }
+
+    function runStep(scKey, idx) {
+      const sc = SCENARIOS[scKey];
+      state.sc = scKey;
+      state.stepIdx = idx % sc.steps.length;
+      state.elapsed = 0;
+
+      const s = sc.steps[state.stepIdx];
+      const a = AGENTS[s.agent];
+      if (a && s.move) {
+        a.tx = s.move.x;
+        a.ty = s.move.y;
+        a.prop = s.move.prop || a.prop;
+        a.bubble = s.move.bubble || a.bubble;
+        a.action = s.move.action || a.action;
+      }
+      if (s.flash) state.flash[s.flash] = 1.2;
+      if (s.rackAlert) state.rackAlert = 1.3;
+      if (s.courier) {
+        state.couriers.push({
+          x: s.courier.fromX,
+          y: s.courier.fromY,
+          tx: s.courier.toX,
+          ty: s.courier.toY,
+          color: s.courier.color || '#34d399',
+          life: 1.8
+        });
+      }
+      if (s.deduct) {
+        const it = RACK_SLOTS.find(r => r.sku === s.deduct);
+        if (it && it.qty > 1) it.qty -= 1;
+      }
+      if (s.addArch) {
+        ARCHIVE_ITEMS.push({ name: s.addArch, age: 0.2, expired: false });
+        if (ARCHIVE_ITEMS.length > 4) ARCHIVE_ITEMS.shift();
+      }
+      if (s.sweep) {
+        ARCHIVE_ITEMS = ARCHIVE_ITEMS.filter(f => !f.expired);
+      }
+      if (s.d) {
+        state.stats.orders = Math.max(0, state.stats.orders + (s.d.orders || 0));
+        state.stats.parts = Math.max(0, state.stats.parts + (s.d.parts || 0));
+        state.stats.archive = Math.max(0, state.stats.archive + (s.d.archive || 0));
+      }
+      if (s.popup && a) {
+        state.popups.push({ x: a.tx, y: a.ty - 36, text: s.popup, color: s.color || '#38bdf8', life: 1.4 });
+      }
+      if (s.sfx && SFX[s.sfx]) SFX[s.sfx]();
+      if (s.log) addLog(s.log);
+
+      document.getElementById('hudScenario').textContent = sc.name;
+      document.getElementById('hudStep').textContent = `ШАГ ${state.stepIdx + 1}/${sc.steps.length}`;
+      document.querySelectorAll('.sc-btn').forEach(b => {
+        b.classList.toggle('px-btn-active', b.dataset.sc === scKey);
+      });
+      updateInspector();
+    }
+
+    // Pixel-art helpers
+    function drawDitheredFloor() {
+      ctx.fillStyle = '#0d1320';
+      ctx.fillRect(0, 0, VW, VH);
+      for (let y = 0; y < VH; y += 16) {
+        for (let x = 0; x < VW; x += 16) {
+          const even = ((x + y) / 16) % 2 === 0;
+          ctx.fillStyle = even ? '#131c2e' : '#101827';
+          ctx.fillRect(x, y, 15, 15);
+          if ((x / 16 + y / 16) % 3 === 0) {
+            ctx.fillStyle = '#1b273d';
+            ctx.fillRect(x + 2, y + 2, 2, 2);
+          }
+        }
+      }
+      // Hazard stripe border along gate
+      for (let i = 0; i < 18; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#eab308' : '#0f172a';
+        ctx.fillRect(16 + i * 6, 112, 6, 4);
+      }
+    }
+
+    function drawPxZone(z, glow = 0) {
+      const sel = state.selectedType === 'zone' && state.selectedId === z.id;
+      ctx.fillStyle = '#060911';
+      ctx.fillRect(z.x + 2, z.y + 2, z.w, z.h);
+      ctx.fillStyle = '#141f33';
+      ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.strokeStyle = sel ? '#f472b6' : glow > 0 ? z.color : '#334155';
+      ctx.lineWidth = sel || glow > 0 ? 3 : 2;
+      ctx.strokeRect(z.x, z.y, z.w, z.h);
+
+      ctx.fillStyle = '#0b111d';
+      ctx.fillRect(z.x + 2, z.y + 2, z.w - 4, 14);
+      ctx.fillStyle = z.color;
+      ctx.font = '7px "Press Start 2P", monospace';
+      ctx.fillText(z.title, z.x + 6, z.y + 12);
+    }
+
+    function drawPxCar(x, y, w, h, color, plate, tag) {
+      ctx.fillStyle = '#05070c';
+      ctx.fillRect(x + 2, y + 2, w, h);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x + 8, y + 5, w - 16, h - 10);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x + 12, y + Math.floor(h / 2) - 5, w - 24, 10);
+      ctx.fillStyle = '#090d16';
+      ctx.font = '7px "VT323", monospace';
+      ctx.fillText(plate, x + 16, y + Math.floor(h / 2) + 4);
+      if (tag) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '10px "VT323", monospace';
+        ctx.fillText(tag, x, y - 2);
+      }
+    }
+
+    function drawPxAgent(a, t) {
+      const dx = a.tx - a.x;
+      const dy = a.ty - a.y;
+      const moving = Math.hypot(dx, dy) > 1.5;
+      if (moving) a.dir = dx >= 0 ? 1 : -1;
+
+      const f = moving ? Math.floor(t * 8 + a.frame) % 4 : 0;
+      const bob = moving ? (f % 2 === 0 ? -2 : 0) : 0;
+      const x = px(a.x);
+      const y = px(a.y + bob);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x - 8, px(a.y) + 9, 16, 4);
+
+      // Selected marker
+      if (state.selectedType === 'agent' && state.selectedId === a.id) {
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 11, y - 16, 22, 28);
+      }
+
+      // Legs (walk cycle)
+      ctx.fillStyle = '#cbd5e1';
+      if (f === 1) {
+        ctx.fillRect(x - 6, y + 4, 4, 6);
+        ctx.fillRect(x + 2, y + 2, 4, 5);
+      } else if (f === 3) {
+        ctx.fillRect(x - 6, y + 2, 4, 5);
+        ctx.fillRect(x + 2, y + 4, 4, 6);
+      } else {
+        ctx.fillRect(x - 6, y + 4, 4, 6);
+        ctx.fillRect(x + 2, y + 4, 4, 6);
+      }
+
+      // Torso / Vest
+      ctx.fillStyle = a.vest;
+      ctx.fillRect(x - 7, y - 5, 14, 10);
+      ctx.fillStyle = a.trim;
+      ctx.fillRect(x - 5, y - 3, 10, 2);
+
+      // Head
+      ctx.fillStyle = '#fcd34d';
+      ctx.fillRect(x - 6, y - 13, 12, 8);
+
+      // Cap / Visor
+      ctx.fillStyle = a.cap;
+      ctx.fillRect(x - 7, y - 16, 14, 5);
+      ctx.fillRect(a.dir > 0 ? x + 2 : x - 9, y - 13, 7, 2);
+
+      // Carried sprite
+      const ix = x + a.dir * 10;
+      const iy = y - 4;
+      if (a.prop === 'clipboard') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(ix - 3, iy - 3, 6, 8);
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(ix - 2, iy - 1, 4, 1);
+      } else if (a.prop === 'box') {
+        ctx.fillStyle = '#d97706'; ctx.fillRect(ix - 4, iy - 2, 8, 7);
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(ix - 2, iy, 4, 2);
+      } else if (a.prop === 'sheet') {
+        ctx.fillStyle = '#ede9fe'; ctx.fillRect(ix - 3, iy - 4, 7, 9);
+        ctx.fillStyle = '#7c3aed'; ctx.fillRect(ix - 2, iy - 2, 5, 1);
+      } else if (a.prop === 'broom') {
+        ctx.fillStyle = '#eab308'; ctx.fillRect(ix, iy - 6, 2, 10);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(ix - 3, iy + 3, 7, 4);
+      }
+
+      // Speech bubble
+      ctx.font = '7px "Press Start 2P", monospace';
+      const bw = Math.ceil(ctx.measureText(a.bubble).width) + 8;
+      const bx = px(x - bw / 2);
+      const by = y - 30;
+      ctx.fillStyle = '#07090f';
+      ctx.fillRect(bx, by, bw, 12);
+      ctx.strokeStyle = a.trim;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, 12);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(a.bubble, bx + 4, by + 9);
+    }
+
+    function render(t) {
+      const { cw, ch, scale, ox, oy } = getTransform();
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(scale, scale);
+
+      drawDitheredFloor();
+
+      Object.values(ZONES).forEach(z => drawPxZone(z, state.flash[z.id] || 0));
+
+      // Cars
+      drawPxCar(24, 46, 54, 24, '#0284c7', 'P815902', 'QIN EV');
+      drawPxCar(24, 78, 54, 22, '#475569', '222ZZ20', 'ХАН EV');
+      drawPxCar(232, 152, 64, 30, '#0ea5e9', 'P815902');
+      drawPxCar(340, 152, 64, 30, '#64748b', '222ZZ20');
+      drawPxCar(230, 256, 56, 26, '#7c3aed', '777TX02');
+      drawPxCar(298, 256, 56, 26, '#6d28d9', '888TX02');
+
+      // Mini pixel-art dispatch booth & side-bay taxi fleet in ownerDesk
+      const od = ZONES.ownerDesk;
+      ctx.fillStyle = '#091422';
+      ctx.fillRect(od.x + 8, od.y + 24, 54, 48);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(od.x + 8, od.y + 24, 54, 48);
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(od.x + 14, od.y + 30, 22, 10);
+      ctx.fillStyle = '#07090f';
+      ctx.font = '7px "Press Start 2P", monospace';
+      ctx.fillText('30D', od.x + 16, od.y + 38);
+      drawPxCar(od.x + 70, od.y + 26, 48, 18, '#eab308', 'TX-301');
+      drawPxCar(od.x + 124, od.y + 26, 52, 18, '#10b981', 'TX-309');
+      drawPxCar(od.x + 70, od.y + 50, 106, 20, '#065f46', 'ПАРК 30Д', 'ПОСЛ. 26.12');
+
+      // Rack bars
+      RACK_SLOTS.forEach((it, i) => {
+        const rx = 24 + (i % 2) * 88;
+        const ry = 248 + Math.floor(i / 2) * 32;
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(rx, ry, 80, 24);
+        ctx.fillStyle = it.low ? '#f87171' : '#e2e8f0';
+        ctx.font = '10px "VT323", monospace';
+        ctx.fillText(it.sku.slice(0, 11), rx + 3, ry + 10);
+        ctx.fillStyle = it.low ? '#ef4444' : '#f59e0b';
+        ctx.fillRect(rx + 3, ry + 14, Math.floor(74 * (it.qty / it.max)), 6);
+      });
+
+      // Archive files
+      ARCHIVE_ITEMS.slice(0, 4).forEach((f, i) => {
+        const fx = 436 + (i % 2) * 52;
+        const fy = 44 + Math.floor(i / 2) * 28;
+        ctx.fillStyle = f.expired ? '#450a0a' : '#064e3b';
+        ctx.fillRect(fx, fy, 46, 22);
+        ctx.strokeStyle = f.expired ? '#f87171' : '#34d399';
+        ctx.strokeRect(fx, fy, 46, 22);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '10px "VT323", monospace';
+        ctx.fillText(f.name, fx + 4, fy + 10);
+        ctx.fillText(f.expired ? 'DEL>7D' : 'OK', fx + 4, fy + 19);
+      });
+
+      // Agents
+      drawPxAgent(AGENTS.autohaus, t);
+      drawPxAgent(AGENTS.autohaus_parts, t);
+      drawPxAgent(AGENTS.autohaus_acts, t);
+
+      // Floating pixel popups
+      state.popups.forEach(p => {
+        ctx.font = '7px "Press Start 2P", monospace';
+        ctx.fillStyle = '#07090f';
+        ctx.fillRect(px(p.x - 26), px(p.y - 8), 54, 12);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, px(p.x - 23), px(p.y + 1));
+      });
+
+      // Animated 30d courier/report packets
+      state.couriers.forEach(c => {
+        const cx = px(c.x);
+        const cy = px(c.y);
+        ctx.fillStyle = '#07090f';
+        ctx.fillRect(cx - 8, cy - 6, 16, 12);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(cx - 6, cy - 4, 12, 8);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cx - 4, cy - 2, 8, 2);
+      });
+
+      ctx.restore();
+    }
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (state.playing) {
+        const eff = dt * state.speed;
+        state.elapsed += eff;
+        Object.values(AGENTS).forEach(a => {
+          const dx = a.tx - a.x;
+          const dy = a.ty - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1) {
+            const step = Math.min(dist, a.speed * eff);
+            a.x += (dx / dist) * step;
+            a.y += (dy / dist) * step;
+          }
+        });
+        const sc = SCENARIOS[state.sc];
+        if (state.elapsed >= state.stepDur) {
+          runStep(state.sc, state.stepIdx + 1);
+        }
+      }
+
+      state.flash.bay1 = Math.max(0, state.flash.bay1 - dt * 1.4);
+      state.flash.bay2 = Math.max(0, state.flash.bay2 - dt * 1.4);
+      state.flash.fleetBay = Math.max(0, state.flash.fleetBay - dt * 1.4);
+      state.flash.ownerDesk = Math.max(0, state.flash.ownerDesk - dt * 1.4);
+      state.couriers.forEach(c => {
+        c.x += (c.tx - c.x) * Math.min(1, dt * 3.2);
+        c.y += (c.ty - c.y) * Math.min(1, dt * 3.2);
+        c.life -= dt;
+      });
+      state.couriers = state.couriers.filter(c => c.life > 0);
+      state.popups.forEach(p => { p.y -= dt * 14; p.life -= dt; });
+      state.popups = state.popups.filter(p => p.life > 0);
+
+      render(now / 1000);
+      requestAnimationFrame(tick);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const { scale, ox, oy } = getTransform();
+      const lx = (e.clientX - rect.left - ox) / scale;
+      const ly = (e.clientY - rect.top - oy) / scale;
+      for (const a of Object.values(AGENTS)) {
+        if (Math.hypot(lx - a.x, ly - a.y) < 20) {
+          state.selectedType = 'agent';
+          state.selectedId = a.id;
+          updateInspector();
+          return;
+        }
+      }
+      for (const z of Object.values(ZONES)) {
+        if (lx >= z.x && lx <= z.x + z.w && ly >= z.y && ly <= z.y + z.h) {
+          state.selectedType = 'zone';
+          state.selectedId = z.id;
+          updateInspector();
+          return;
+        }
+      }
+    });
+
+    document.querySelectorAll('.sc-btn').forEach(b => {
+      b.addEventListener('click', () => runStep(b.dataset.sc, 0));
+    });
+    document.getElementById('btnPlay').addEventListener('click', (e) => {
+      state.playing = !state.playing;
+      e.currentTarget.textContent = state.playing ? '❚❚ ПАУЗА' : '▶ ПУСК';
+    });
+    document.getElementById('btnSpeed').addEventListener('click', (e) => {
+      state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1;
+      e.currentTarget.textContent = `${state.speed}X`;
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => {
+      const on = SFX.toggle();
+      e.currentTarget.textContent = on ? '♪ ЗВУК: ВКЛ' : '♪ ЗВУК: ВЫКЛ';
+    });
+    document.getElementById('btnRestart').addEventListener('click', () => runStep(state.sc, 0));
+    document.getElementById('btnClearLog').addEventListener('click', () => {
+      document.getElementById('eventLog').innerHTML = '';
+    });
+
+    window.addEventListener('resize', resize);
+    resize();
+    runStep('A', 0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
